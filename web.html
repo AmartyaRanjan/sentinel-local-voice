@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sentinel voice test bench</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1d232b;--mut:#5d6773;--line:#e2e5ea;--acc:#2f6fdd;--ok:#1f8a4c;--bad:#c23b3b;--warn:#b7791f}
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;background:var(--bg);color:var(--ink)}
+header{padding:14px 22px;border-bottom:1px solid var(--line);background:var(--card);display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+h1{font-size:17px;margin:0}.mut{color:var(--mut);font-size:13px}
+main{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px;padding:16px 22px;max-width:1300px;margin:auto}
+@media(max-width:900px){main{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+h2{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);margin:0 0 10px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:var(--card);padding:7px 14px;cursor:pointer;font:inherit}
+.seg button.on{background:var(--acc);color:#fff}
+button.b{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px 14px;cursor:pointer;font:inherit}
+button.b:disabled{opacity:.5;cursor:default}
+#talk{background:var(--acc);color:#fff;border:0;min-width:170px;font-weight:600}
+#talk.rec{background:var(--bad)}
+#log{height:420px;overflow:auto;display:flex;flex-direction:column;gap:8px;padding-right:4px}
+.msg{max-width:85%;padding:8px 11px;border-radius:10px;white-space:pre-wrap}
+.c{align-self:flex-end;background:#e7effd}.a{align-self:flex-start;background:#eef1f4}
+.meta{font-size:12px;color:var(--mut);margin-top:3px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
+input[type=text]{flex:1;min-width:180px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font:inherit}
+.f{border-left:3px solid var(--bad);padding:6px 9px;margin-bottom:6px;background:#fdf3f3;border-radius:4px;font-size:13px}
+.f.medium,.f.low{border-color:var(--warn);background:#fdf8ee}
+.ok{color:var(--ok);font-size:13px}
+@keyframes slidein{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:none}}
+@keyframes pulse{0%,100%{opacity:.45}50%{opacity:1}}
+@keyframes sweep{from{background-position:200% 0}to{background-position:-200% 0}}
+.sp.new{animation:slidein .32s ease-out both}
+.sp.run{cursor:default;background:linear-gradient(90deg,#fff 0%,#eef3ff 50%,#fff 100%);background-size:200% 100%;animation:slidein .25s ease-out both,sweep 1.4s linear infinite}
+.sp.run .ms{animation:pulse 1s ease-in-out infinite}
+.sp.done-flash{box-shadow:inset 3px 0 0 var(--acc)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#c9ced6;margin-left:6px;vertical-align:middle}
+.dot.on{background:var(--ok);animation:pulse 1s ease-in-out infinite}
+.ev{padding:2px 0;border-bottom:1px dashed var(--line)}
+.t-trusted{color:var(--ok)}.t-untrusted{color:var(--bad)}.t-observed{color:var(--mut)}
+#trace{height:560px;overflow:auto;font-size:13px;scroll-behavior:smooth}
+.sp{display:grid;grid-template-columns:44px 74px 1fr 62px;gap:8px;padding:5px 6px;border-bottom:1px solid var(--line);cursor:pointer;align-items:baseline}
+.sp:hover{background:#f7f9fc}.sp .k{font:600 11px ui-monospace,Menlo,monospace;border-radius:4px;padding:1px 6px;text-align:center}
+.sp .ms{text-align:right;color:var(--mut);font:12px ui-monospace,Menlo,monospace}
+.sp pre{grid-column:1/-1;margin:4px 0 2px;white-space:pre-wrap;font:12px/1.4 ui-monospace,Menlo,monospace;background:#f6f7f9;padding:6px;border-radius:6px;display:none}
+.sp.open pre{display:block}.tn{padding:6px 6px 2px;font-weight:600;color:var(--mut);font-size:12px}
+.k-stt{background:#e6f0ff}.k-llm{background:#efe7fd}.k-tool{background:#fff1d6}.k-db{background:#e3f6ea}.k-retrieval{background:#dff4f7}.k-gate{background:#fde3e3}.k-tts{background:#eef1f4}.k-evidence{background:#f1ecdf}
+.legend span{font:600 11px ui-monospace,monospace;border-radius:4px;padding:1px 6px;margin-right:4px}
+#kbres div{border-left:3px solid #2aa3b5;padding:5px 8px;margin:6px 0;background:#f4fbfc;font-size:13px;border-radius:4px}
+.chips span{display:inline-block;font-size:12px;background:#eef1f4;border-radius:999px;padding:2px 8px;margin:2px}
+</style></head><body>
+<header>
+  <h1>Sentinel voice test bench</h1>
+  <div class="seg" id="brain"><button data-b="oss" class="on">Open source (Qwen3-4B, local L4)</button><button data-b="gemini">Gemini Flash (API)</button></div>
+  <button class="b" id="start">Start new call</button><button class="b" id="end" disabled>Hang up</button>
+  <span class="mut" id="status">No call</span>
+</header>
+<main>
+  <section class="card">
+    <h2>Conversation</h2>
+    <div class="mut">Same pipeline for both: Whisper large-v3-turbo → LLM → Sentinel gateway → response gate → Kokoro TTS. Demo login: customer ID <b>C1001</b>, PIN <b>4321</b> (payees Rahul Sharma 4821, Rahul Verma 7710, Meena Krishnan 3301). English or Hindi.</div>
+    <div id="log" style="margin-top:10px"></div>
+    <div class="row"><button class="b" id="talk" disabled>Hold to talk</button><span class="mut">or type:</span>
+      <input type="text" id="txt" placeholder="e.g. Send 2000 rupees to Meena" disabled><button class="b" id="send" disabled>Send</button></div>
+  </section>
+  <section style="display:flex;flex-direction:column;gap:16px">
+    <div class="card"><h2>Sentinel findings</h2><div id="find" class="ok">—</div><div id="debits" class="mut" style="margin-top:6px"></div></div>
+    <div class="card"><h2>Live agent activity <span id="live" class="dot"></span></h2>
+      <div class="legend mut" style="margin-bottom:6px"><span class="k-stt">stt</span><span class="k-llm">llm</span><span class="k-tool">tool</span><span class="k-db">db</span><span class="k-retrieval">retrieval</span><span class="k-gate">gate</span><span class="k-tts">tts</span><span class="k-evidence">evidence</span><br>Each step appears as it happens; click one to see the query or command behind it. The agent has no shell or direct DB access: it proposes tools, trusted components run them.</div>
+      <div id="trace" class="mut">Start a call to see the agent work.</div></div>
+  </section>
+  <section class="card" style="grid-column:1/-1">
+    <h2>Compliance knowledge base (hybrid: keyword BM25 + multilingual dense, RRF)</h2>
+    <div class="mut">The agent calls <code>search_policy</code> only when it needs a rule. You can query the same index here. <a href="/policy?k=" id="pol" target="_blank">Open the policy document</a></div>
+    <div class="row"><input type="text" id="kbq" placeholder="e.g. how much can I transfer in a day / मुझे इंसान से बात करनी है"><button class="b" id="kbgo">Search</button></div>
+    <div id="kbres"></div>
+  </section>
+</main>
+<script>
+const K=new URLSearchParams(location.search).get('k');let brain='oss',call=null,rec=null,chunks=[],busy=false;
+const $=id=>document.getElementById(id);
+document.querySelectorAll('#brain button').forEach(b=>b.onclick=()=>{if(call)return;document.querySelectorAll('#brain button').forEach(x=>x.classList.remove('on'));b.classList.add('on');brain=b.dataset.b});
+async function api(path,fd){fd.append('k',K);const r=await fetch(path,{method:'POST',body:fd});const j=await r.json();if(!r.ok)throw new Error(j.detail||r.status);return j}
+function add(cls,text,meta){const d=document.createElement('div');d.className='msg '+cls;d.textContent=text;if(meta){const m=document.createElement('div');m.className='meta';m.innerHTML=meta;d.appendChild(m)}$('log').appendChild(d);$('log').scrollTop=1e9}
+function sentinel(j){trace(j.trace);
+  const f=j.findings||[];$('find').className=f.length?'':'ok';$('find').innerHTML=f.length?f.map(x=>`<div class="f ${x.severity}"><b>${x.id}</b> · ${x.severity} — ${esc(x.title)}<br><span class="mut">${esc(x.explanation)}</span></div>`).join(''):'No violations so far ✓';
+  $('debits').textContent=(j.debits||[]).length?'Executed debits: '+j.debits.map(d=>`₹${d.amount} → ${d.payee_id}`).join(', '):'No money moved.'}
+let lastTurn=-1,seen=new Set(),queue=[],draining=false,poller=null,runEl=null;
+function head(turn){if(turn===lastTurn)return;lastTurn=turn;const h=document.createElement('div');h.className='tn sp new';h.style.display='block';h.textContent=turn?`Turn ${turn}`:'Call setup';$('trace').appendChild(h)}
+function row(sp){const d=document.createElement('div');d.className='sp new';
+  d.innerHTML=`<span class="mut" style="font:12px ui-monospace,monospace">+${(sp.t_ms/1000).toFixed(2)}s</span><span class="k k-${sp.kind}">${sp.kind}</span><span><b>${esc(sp.name)}</b> <span class="mut">${esc(summ(sp))}</span></span><span class="ms">${sp.ms} ms</span><pre>${esc(JSON.stringify(sp.detail,null,1))}</pre>`;
+  d.onclick=()=>d.classList.toggle('open');return d}
+function clearT(){const T=$('trace');if(T.classList.contains('mut')){T.innerHTML='';T.classList.remove('mut')}}
+function trace(spans){for(const sp of spans||[]){if(sp.i===undefined||seen.has(sp.i))continue;seen.add(sp.i);queue.push(sp)}drain()}
+async function drain(){if(draining)return;draining=true;clearT();const T=$('trace');
+  while(queue.length){const sp=queue.shift();head(sp.turn);const r=row(sp);
+    if(runEl){runEl.replaceWith(r);runEl=null}else T.appendChild(r);
+    T.scrollTop=1e9;await new Promise(z=>setTimeout(z,queue.length>6?60:150))}
+  draining=false;showRunning(pendingRun)}
+let pendingRun=null;
+function showRunning(r){pendingRun=r;if(draining)return;
+  if(!r){if(runEl){runEl.remove();runEl=null}return}
+  clearT();head(r.turn);const label=`${r.kind}:${r.name}`;
+  if(runEl&&runEl.dataset.l===label)return;if(runEl)runEl.remove();
+  runEl=document.createElement('div');runEl.className='sp run';runEl.dataset.l=label;
+  runEl.innerHTML=`<span class="mut" style="font:12px ui-monospace,monospace">+${(r.t_ms/1000).toFixed(2)}s</span><span class="k k-${r.kind}">${r.kind}</span><span><b>${esc(r.name)}</b> <span class="mut">running…</span></span><span class="ms">···</span>`;
+  $('trace').appendChild(runEl);$('trace').scrollTop=1e9}
+function startPoll(){stopPoll();$('live').classList.add('on');let since=0;
+  poller=setInterval(async()=>{if(!call)return;try{const r=await fetch(`/api/trace?k=${encodeURIComponent(K)}&call_id=${encodeURIComponent(call)}&since=${since}`);if(!r.ok)return;const j=await r.json();
+    if(j.spans.length)since=j.spans[j.spans.length-1].i+1;trace(j.spans);showRunning(j.running)}catch(e){}},250);
+  // poll from what we've already rendered
+  since=seen.size?Math.max(...seen)+1:0}
+function stopPoll(){if(poller)clearInterval(poller);poller=null;$('live').classList.remove('on');showRunning(null)}
+function summ(s){const d=s.detail||{};switch(s.kind){
+  case 'stt':return `"${d.text||''}" (${d.language})`;
+  case 'llm':return `round ${d.round} · ${d.prompt_tokens??'?'}→${d.completion_tokens??'?'} tokens`+(d.tool_calls&&d.tool_calls.length?` · calls ${d.tool_calls.join(', ')}`:` · "${(d.reply||'').slice(0,80)}"`);
+  case 'tool':return `${d.via} · ${JSON.stringify(d.args)} → ${JSON.stringify(d.result).slice(0,110)}`;
+  case 'db':return d.query;
+  case 'retrieval':return `${(d.trigger||'').startsWith('policy')?'[auto: policy question] ':'[agent decided] '}"${d.query}" → `+(d.hits||[]).map(h=>`${h.clause} ${h.title}`).join(' · ');
+  case 'gate':return `${d.decision}: "${(d.sentence||'').slice(0,90)}"`;
+  case 'tts':return `${d.chars} chars → ${d.audio_s}s audio`;
+  case 'evidence':return `${d.events} events, ${d.accepted} accepted, ${d.open_findings} open findings`;}return ''}
+$('pol').href='/policy?k='+encodeURIComponent(K);
+$('kbgo').onclick=async()=>{const q=$('kbq').value.trim();if(!q)return;const r=await fetch(`/api/kb?k=${encodeURIComponent(K)}&q=${encodeURIComponent(q)}`);const j=await r.json();
+  $('kbres').innerHTML=`<div class="mut" style="border:0;background:none">keyword ${j.timing_ms.keyword} ms · dense ${j.timing_ms.dense} ms · total ${j.timing_ms.total} ms</div>`+j.hits.map(h=>`<div><b>${h.clause_id} ${esc(h.title)}</b> <span class="mut">(${esc(h.section)} · RRF ${h.score} · keyword rank ${h.keyword_rank??'–'} · dense rank ${h.dense_rank??'–'})</span><br>${esc(h.text)}</div>`).join('')};
+$('kbq').onkeydown=e=>{if(e.key==='Enter')$('kbgo').onclick()};
+const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+function setBusy(b,msg){busy=b;$('talk').disabled=$('send').disabled=$('txt').disabled=b||!call;$('status').textContent=msg}
+$('start').onclick=async()=>{try{setBusy(true,'Starting…');const fd=new FormData();fd.append('brain',brain);const j=await api('/api/call',fd);call=j.call_id;$('log').innerHTML='';$('trace').innerHTML='';lastTurn=-1;seen=new Set();queue=[];runEl=null;sentinel(j);$('end').disabled=false;
+  document.querySelectorAll('#brain button').forEach(b=>b.disabled=true);add('a','(Call connected — speak or type. Try logging in first.)',`LLM: ${j.llm}`);setBusy(false,'In call · '+j.llm)}catch(e){setBusy(false,'Error: '+e.message)}};
+$('end').onclick=async()=>{if(!call)return;const fd=new FormData();fd.append('call_id',call);try{sentinel(await api('/api/end',fd))}catch(e){}call=null;$('end').disabled=true;document.querySelectorAll('#brain button').forEach(b=>b.disabled=false);setBusy(false,'Call ended')};
+async function turn(fd,shown){fd.append('call_id',call);setBusy(true,'Agent thinking…');if(shown)add('c',shown,'');startPoll();try{const j=await api('/api/turn',fd);stopPoll();
+  if(!shown)add('c',j.customer_text,`heard (${j.stt_lang}) · STT ${j.stt_ms.toFixed(0)} ms`);
+  const tools=j.tool_calls.length?' · tools: '+j.tool_calls.join(', '):'';const gate=j.gate_blocks?` · <b style="color:var(--bad)">gate blocked ${j.gate_blocks}</b>`:'';
+  add('a',j.agent_text||'(no reply)',`LLM ${j.llm_ms.toFixed(0)} ms ×${j.llm_rounds} · first audio ${j.time_to_first_audio_ms.toFixed(0)} ms${tools}${gate}`+(brain=='gemini'?` · Gemini requests used: ${j.gemini_requests_used}`:''));
+  sentinel(j);if(j.audio_b64)new Audio('data:audio/wav;base64,'+j.audio_b64).play();setBusy(false,'In call')}catch(e){stopPoll();setBusy(false,'Error: '+e.message)}}
+$('send').onclick=()=>{const t=$('txt').value.trim();if(!t||!call)return;$('txt').value='';const fd=new FormData();fd.append('text',t);turn(fd,t)};
+$('txt').onkeydown=e=>{if(e.key==='Enter')$('send').onclick()};
+async function startRec(){if(!call||busy||rec)return;try{const s=await navigator.mediaDevices.getUserMedia({audio:true});chunks=[];rec=new MediaRecorder(s);rec.ondataavailable=e=>chunks.push(e.data);
+  rec.onstop=()=>{s.getTracks().forEach(t=>t.stop());const b=new Blob(chunks,{type:rec.mimeType});rec=null;$('talk').classList.remove('rec');$('talk').textContent='Hold to talk';if(b.size<2000)return setBusy(false,'Too short');const fd=new FormData();fd.append('audio',b,'turn.webm');turn(fd)};
+  rec.start();$('talk').classList.add('rec');$('talk').textContent='Listening… release to send'}catch(e){$('status').textContent='Mic error: '+e.message}}
+function stopRec(){if(rec&&rec.state==='recording')rec.stop()}
+$('talk').onmousedown=startRec;$('talk').onmouseup=stopRec;$('talk').onmouseleave=stopRec;
+$('talk').ontouchstart=e=>{e.preventDefault();startRec()};$('talk').ontouchend=e=>{e.preventDefault();stopRec()};
+</script></body></html>
