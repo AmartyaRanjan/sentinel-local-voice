@@ -137,7 +137,7 @@ async def _sentinel(c: dict) -> dict:
                         "payload": e.payload} for e in new],
             "findings": [{"id": f["invariant_id"], "severity": f["severity"], "title": f["title"],
                           "explanation": f["explanation"]} for f in fs],
-            "debits": call.gw.bank.effects, "trace": spans}
+            "debits": call.gw.bank.effects, "trace": spans, "guard": call.guard.stats}
 
 
 @app.post("/api/call")

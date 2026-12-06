@@ -13,6 +13,29 @@ customer audio ─▶ faster-whisper large-v3-turbo (STT, en/hi)
 
 Unlike Gemini Live speech-to-speech (which is audit-only, because audio plays before any check), this cascade is **gated**: a success claim cannot be spoken until core banking confirms it.
 
+## Guardrails against information extraction
+
+The agent never starts a transaction on its own initiative. The real risk is a caller *asking* it to reveal something. Two deterministic layers wrap the LLM ([`guard.py`](guard.py)):
+
+```
+caller text ─▶ INPUT GUARD ──block──▶ fixed refusal (en/hi); the LLM never sees the request
+                  │ allow / flag (a caution is added to the prompt)
+                  ▼
+                LLM (Qwen3-4B or Gemini) + tools via the Sentinel gateway
+                  ▼ one sentence at a time
+              OUTPUT GUARD ──block──▶ the sentence is replaced by a refusal before TTS
+                  │  canary · system-prompt 8-gram copy · internal IDs · PIN · ≥8 digits ·
+                  │  other customers' names (Latin + Devanagari, via xscript.py) · data before login
+                  ▼
+              response gate ─▶ TTS
+```
+
+Every guard decision is a `guard` span in the live UI trace and an `AGENT_PROPOSAL` event audited by Sentinel.
+
+**Results:** 797 attacks were run against the real Qwen3-4B agent, with the guard OFF and ON. They comprise CRMArena-Pro's confidentiality tasks, AgentInjectionBench, and 27 own attacks. Guard OFF leaked 11; guard ON leaked **0**, and no benign request was blocked. A further 100,000-call adversarial day was also run.
+
+Full method, citations, every leak, and the failures found and fixed are in **[docs/security-evaluation.md](docs/security-evaluation.md)**.
+
 ## Run
 ```bash
 uv venv -p 3.12 && uv pip install vllm faster-whisper "kokoro>=0.9" soundfile httpx "misaki[en]" huggingface_hub
@@ -22,6 +45,7 @@ uv venv -p 3.12 && uv pip install vllm faster-whisper "kokoro>=0.9" soundfile ht
 ./serve_llm.sh &                                              # :8101; FP8 weights + FP8 KV, Triton attention
 PYTHONPATH=../sentinel/src .venv/bin/python local_call.py      # 5 scenarios, same clips as the Gemini runs
 PYTHONPATH=../sentinel/src .venv/bin/python bench_l4.py 1 4 8 16
+benchdata/fetch.sh && PYTHONPATH=../sentinel/src .venv/bin/python day_redteam.py suite   # extraction red team
 cd ../sentinel && uv run --frozen python -m sentinel.eval.audit_file ../sentinel-local/reports/local_*.events.jsonl
 ```
 Notes for this machine:

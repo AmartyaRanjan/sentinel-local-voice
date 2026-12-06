@@ -2,3 +2,7 @@
 models/
 reports/
 recordings/
+__pycache__/
+install.log
+benchdata/*.json
+benchdata/*.jsonl

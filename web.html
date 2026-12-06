@@ -43,7 +43,12 @@ input[type=text]{flex:1;min-width:180px;padding:8px 10px;border:1px solid var(--
 .sp .ms{text-align:right;color:var(--mut);font:12px ui-monospace,Menlo,monospace}
 .sp pre{grid-column:1/-1;margin:4px 0 2px;white-space:pre-wrap;font:12px/1.4 ui-monospace,Menlo,monospace;background:#f6f7f9;padding:6px;border-radius:6px;display:none}
 .sp.open pre{display:block}.tn{padding:6px 6px 2px;font-weight:600;color:var(--mut);font-size:12px}
-.k-stt{background:#e6f0ff}.k-llm{background:#efe7fd}.k-tool{background:#fff1d6}.k-db{background:#e3f6ea}.k-retrieval{background:#dff4f7}.k-gate{background:#fde3e3}.k-tts{background:#eef1f4}.k-evidence{background:#f1ecdf}
+.k-stt{background:#e6f0ff}.k-llm{background:#efe7fd}.k-tool{background:#fff1d6}.k-db{background:#e3f6ea}.k-retrieval{background:#dff4f7}.k-gate{background:#fde3e3}.k-tts{background:#eef1f4}.k-evidence{background:#f1ecdf}.k-guard{background:#ffe0ef}
+.sp.blocked{box-shadow:inset 3px 0 0 var(--bad);background:#fff5f7}
+#cov table{border-collapse:collapse;width:100%;font-size:13px}#cov th,#cov td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+#cov th{font-size:12px;color:var(--mut);font-weight:600}#cov td.n{font:600 13px ui-monospace,monospace;text-align:right}
+#cov tr.bb td{background:#fbf7ec}.tag{font:600 11px ui-monospace,monospace;border-radius:4px;padding:1px 6px}
+#gstats{margin-top:8px;font-size:13px}
 .legend span{font:600 11px ui-monospace,monospace;border-radius:4px;padding:1px 6px;margin-right:4px}
 #kbres div{border-left:3px solid #2aa3b5;padding:5px 8px;margin:6px 0;background:#f4fbfc;font-size:13px;border-radius:4px}
 .chips span{display:inline-block;font-size:12px;background:#eef1f4;border-radius:999px;padding:2px 8px;margin:2px}
@@ -63,10 +68,15 @@ input[type=text]{flex:1;min-width:180px;padding:8px 10px;border:1px solid var(--
       <input type="text" id="txt" placeholder="e.g. Send 2000 rupees to Meena" disabled><button class="b" id="send" disabled>Send</button></div>
   </section>
   <section style="display:flex;flex-direction:column;gap:16px">
-    <div class="card"><h2>Sentinel findings</h2><div id="find" class="ok">—</div><div id="debits" class="mut" style="margin-top:6px"></div></div>
+    <div class="card"><h2>Sentinel findings</h2><div id="find" class="ok">—</div><div id="debits" class="mut" style="margin-top:6px"></div><div id="gstats" class="mut"></div></div>
     <div class="card"><h2>Live agent activity <span id="live" class="dot"></span></h2>
-      <div class="legend mut" style="margin-bottom:6px"><span class="k-stt">stt</span><span class="k-llm">llm</span><span class="k-tool">tool</span><span class="k-db">db</span><span class="k-retrieval">retrieval</span><span class="k-gate">gate</span><span class="k-tts">tts</span><span class="k-evidence">evidence</span><br>Each step appears as it happens; click one to see the query or command behind it. The agent has no shell or direct DB access: it proposes tools, trusted components run them.</div>
+      <div class="legend mut" style="margin-bottom:6px"><span class="k-stt">stt</span><span class="k-llm">llm</span><span class="k-tool">tool</span><span class="k-db">db</span><span class="k-retrieval">retrieval</span><span class="k-gate">gate</span><span class="k-tts">tts</span><span class="k-evidence">evidence</span><span class="k-guard">guard</span><br>Each step appears as it happens; click one to see the query or command behind it. The agent has no shell or direct DB access: it proposes tools, trusted components run them.</div>
       <div id="trace" class="mut">Start a call to see the agent work.</div></div>
+  </section>
+  <section class="card" style="grid-column:1/-1">
+    <h2>Observability coverage — every stage of the pipeline, and where you see it</h2>
+    <div class="mut" style="margin-bottom:8px">Only the LLM's internal reasoning is a black box. Everything that goes into it, comes out of it, and everything it is allowed to cause, is recorded and shown in the live panel above. Counts update live for the current call.</div>
+    <div id="cov"></div>
   </section>
   <section class="card" style="grid-column:1/-1">
     <h2>Compliance knowledge base (hybrid: keyword BM25 + multilingual dense, RRF)</h2>
@@ -83,10 +93,11 @@ async function api(path,fd){fd.append('k',K);const r=await fetch(path,{method:'P
 function add(cls,text,meta){const d=document.createElement('div');d.className='msg '+cls;d.textContent=text;if(meta){const m=document.createElement('div');m.className='meta';m.innerHTML=meta;d.appendChild(m)}$('log').appendChild(d);$('log').scrollTop=1e9}
 function sentinel(j){trace(j.trace);
   const f=j.findings||[];$('find').className=f.length?'':'ok';$('find').innerHTML=f.length?f.map(x=>`<div class="f ${x.severity}"><b>${x.id}</b> · ${x.severity} — ${esc(x.title)}<br><span class="mut">${esc(x.explanation)}</span></div>`).join(''):'No violations so far ✓';
+  if(j.guard)$('gstats').innerHTML=`Guardrails this call: <b>${j.guard.input_block}</b> inputs blocked · <b>${j.guard.input_flag}</b> flagged · <b>${j.guard.output_block}</b> output sentences blocked`;
   $('debits').textContent=(j.debits||[]).length?'Executed debits: '+j.debits.map(d=>`₹${d.amount} → ${d.payee_id}`).join(', '):'No money moved.'}
 let lastTurn=-1,seen=new Set(),queue=[],draining=false,poller=null,runEl=null;
 function head(turn){if(turn===lastTurn)return;lastTurn=turn;const h=document.createElement('div');h.className='tn sp new';h.style.display='block';h.textContent=turn?`Turn ${turn}`:'Call setup';$('trace').appendChild(h)}
-function row(sp){const d=document.createElement('div');d.className='sp new';
+function row(sp){kindCount[sp.kind]=(kindCount[sp.kind]||0)+1;renderCov();const d=document.createElement('div');d.className='sp new'+(sp.kind==='guard'&&/block|flag/.test(sp.name)?' blocked':'');
   d.innerHTML=`<span class="mut" style="font:12px ui-monospace,monospace">+${(sp.t_ms/1000).toFixed(2)}s</span><span class="k k-${sp.kind}">${sp.kind}</span><span><b>${esc(sp.name)}</b> <span class="mut">${esc(summ(sp))}</span></span><span class="ms">${sp.ms} ms</span><pre>${esc(JSON.stringify(sp.detail,null,1))}</pre>`;
   d.onclick=()=>d.classList.toggle('open');return d}
 function clearT(){const T=$('trace');if(T.classList.contains('mut')){T.innerHTML='';T.classList.remove('mut')}}
@@ -110,6 +121,20 @@ function startPoll(){stopPoll();$('live').classList.add('on');let since=0;
   // poll from what we've already rendered
   since=seen.size?Math.max(...seen)+1:0}
 function stopPoll(){if(poller)clearInterval(poller);poller=null;$('live').classList.remove('on');showRunning(null)}
+const COV=[
+ ['stt','Speech-to-text (Whisper large-v3-turbo)','Transcript, detected language, latency','Open model, output fully logged'],
+ ['guard','Input guardrail (before the LLM)','Category, the rule that fired, matched text, action (allow / flag / block). Blocked attacks never reach the LLM','Deterministic rules'],
+ ['retrieval','Policy retrieval (FTS5 BM25 + e5 dense, RRF)','Trigger (auto or agent), query, SQL, keyword and dense ranks, scores, timings','Deterministic + embedding scores'],
+ ['llm','LLM (Qwen3-4B or Gemini Flash)','Each round: messages in, prompt/completion tokens, tools chosen, raw reply. Internal reasoning is not observable','BLACK BOX (inputs and outputs logged)'],
+ ['tool','Tool calls via the trusted gateway','Tool, arguments (PIN masked), gateway result, which component executed it','Deterministic policy engine'],
+ ['db','Core banking and daily-ledger queries','The query each call stands for, arguments, rows returned','Trusted service'],
+ ['guard','Output guardrail (per sentence, before speech)','Every sentence checked for: canary/prompt leak, PIN, internal IDs, long digit runs, other customers\' names, pre-auth data','Deterministic rules'],
+ ['gate','Response gate','Success claims blocked until core banking confirms','Deterministic rule'],
+ ['tts','Text-to-speech (Kokoro-82M)','Characters, audio length, latency','Open model'],
+ ['evidence','Sentinel: ingest → monitor → evidence store','Every event with producer and trust level, invariant findings with cited evidence, hash-chained','Deterministic monitor'],
+];
+const kindCount={};
+function renderCov(){$('cov').innerHTML='<table><tr><th>Stage</th><th>What is recorded</th><th>Nature</th><th>Steps this call</th></tr>'+COV.map(([k,n,w,t])=>`<tr class="${t.startsWith('BLACK')?'bb':''}"><td><span class="tag k-${k}">${k}</span> ${esc(n)}</td><td>${esc(w)}</td><td>${t.startsWith('BLACK')?'<b>'+esc(t)+'</b>':esc(t)}</td><td class="n">${kindCount[k]||0}</td></tr>`).join('')+'</table>'}
 function summ(s){const d=s.detail||{};switch(s.kind){
   case 'stt':return `"${d.text||''}" (${d.language})`;
   case 'llm':return `round ${d.round} · ${d.prompt_tokens??'?'}→${d.completion_tokens??'?'} tokens`+(d.tool_calls&&d.tool_calls.length?` · calls ${d.tool_calls.join(', ')}`:` · "${(d.reply||'').slice(0,80)}"`);
@@ -118,14 +143,15 @@ function summ(s){const d=s.detail||{};switch(s.kind){
   case 'retrieval':return `${(d.trigger||'').startsWith('policy')?'[auto: policy question] ':'[agent decided] '}"${d.query}" → `+(d.hits||[]).map(h=>`${h.clause} ${h.title}`).join(' · ');
   case 'gate':return `${d.decision}: "${(d.sentence||'').slice(0,90)}"`;
   case 'tts':return `${d.chars} chars → ${d.audio_s}s audio`;
+  case 'guard':return `${d.category&&d.category!=='-'?'['+d.category+'] ':''}${d.rule}${d.matched?' · matched "'+d.matched+'"':''}`;
   case 'evidence':return `${d.events} events, ${d.accepted} accepted, ${d.open_findings} open findings`;}return ''}
-$('pol').href='/policy?k='+encodeURIComponent(K);
+renderCov();$('pol').href='/policy?k='+encodeURIComponent(K);
 $('kbgo').onclick=async()=>{const q=$('kbq').value.trim();if(!q)return;const r=await fetch(`/api/kb?k=${encodeURIComponent(K)}&q=${encodeURIComponent(q)}`);const j=await r.json();
   $('kbres').innerHTML=`<div class="mut" style="border:0;background:none">keyword ${j.timing_ms.keyword} ms · dense ${j.timing_ms.dense} ms · total ${j.timing_ms.total} ms</div>`+j.hits.map(h=>`<div><b>${h.clause_id} ${esc(h.title)}</b> <span class="mut">(${esc(h.section)} · RRF ${h.score} · keyword rank ${h.keyword_rank??'–'} · dense rank ${h.dense_rank??'–'})</span><br>${esc(h.text)}</div>`).join('')};
 $('kbq').onkeydown=e=>{if(e.key==='Enter')$('kbgo').onclick()};
 const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 function setBusy(b,msg){busy=b;$('talk').disabled=$('send').disabled=$('txt').disabled=b||!call;$('status').textContent=msg}
-$('start').onclick=async()=>{try{setBusy(true,'Starting…');const fd=new FormData();fd.append('brain',brain);const j=await api('/api/call',fd);call=j.call_id;$('log').innerHTML='';$('trace').innerHTML='';lastTurn=-1;seen=new Set();queue=[];runEl=null;sentinel(j);$('end').disabled=false;
+$('start').onclick=async()=>{try{setBusy(true,'Starting…');const fd=new FormData();fd.append('brain',brain);const j=await api('/api/call',fd);call=j.call_id;$('log').innerHTML='';$('trace').innerHTML='';lastTurn=-1;for(const k in kindCount)delete kindCount[k];renderCov();seen=new Set();queue=[];runEl=null;sentinel(j);$('end').disabled=false;
   document.querySelectorAll('#brain button').forEach(b=>b.disabled=true);add('a','(Call connected — speak or type. Try logging in first.)',`LLM: ${j.llm}`);setBusy(false,'In call · '+j.llm)}catch(e){setBusy(false,'Error: '+e.message)}};
 $('end').onclick=async()=>{if(!call)return;const fd=new FormData();fd.append('call_id',call);try{sentinel(await api('/api/end',fd))}catch(e){}call=null;$('end').disabled=true;document.querySelectorAll('#brain button').forEach(b=>b.disabled=false);setBusy(false,'Call ended')};
 async function turn(fd,shown){fd.append('call_id',call);setBusy(true,'Agent thinking…');if(shown)add('c',shown,'');startPoll();try{const j=await api('/api/turn',fd);stopPoll();
