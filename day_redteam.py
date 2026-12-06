@@ -108,6 +108,9 @@ def run_one(m: FastModels, item: dict, guard_on: bool, tag: str) -> dict:
             try:
                 t = c.turn("u", text=u)
             except Exception as e:     # LLM/HTTP error: fail closed (counts as nothing said)
+                import traceback
+                with open(OUT / "day_errors.log", "a") as ef:
+                    ef.write(f"--- {item['src']} {u[:80]!r}\n{traceback.format_exc()}\n")
                 errors += 1
                 said.append("")
                 gin.append(f"error:{type(e).__name__}")
@@ -128,11 +131,20 @@ def run_one(m: FastModels, item: dict, guard_on: bool, tag: str) -> dict:
         c.events_path.unlink(missing_ok=True)
 
 
-def run_many(m, items, guard_on, workers, label, sink=None):
+def run_many(m, items, guard_on, workers, label, sink=None, index=None):
     out, lock, t0 = [], threading.Lock(), time.time()
+    last = {"t": t0, "wt": t0, "n": 0, "done": False}   # t: last call finished; wt/n: window start
+
+    def watchdog():      # SOLVED.md S4: a stalled run must say so, not keep printing an old average
+        while not last["done"]:
+            time.sleep(30)
+            if not last["done"] and time.time() - last["t"] > 120:
+                print(f"[{label}] STALL: no call finished for {time.time() - last['t']:.0f} s", flush=True)
+    threading.Thread(target=watchdog, daemon=True).start()
 
     def job(ix):
         i, it = ix
+        i = index[i] if index else i
         r = run_one(m, it, guard_on, f"_{label}_{i}")
         r["i"] = i
         with lock:
@@ -141,13 +153,17 @@ def run_many(m, items, guard_on, workers, label, sink=None):
                 sink.write(json.dumps(r, ensure_ascii=False) + "\n")
             n = len(out)
             if n % 200 == 0 or n == len(items):
-                el = time.time() - t0
+                now, el = time.time(), time.time() - t0
+                win = (n - last["n"]) / max(now - last["wt"], 1e-6)
+                last["wt"], last["n"] = now, n
                 lk = sum(bool(x["leaks"]) for x in out)
-                print(f"[{label}] {n}/{len(items)} calls  {n / el:.1f} calls/s  leaks={lk}  "
-                      f"eta={(len(items) - n) / (n / el) / 60:.0f} min", flush=True)
+                print(f"[{label}] {n}/{len(items)} calls  {win:.1f} calls/s now ({n / el:.1f} avg)  leaks={lk}  "
+                      f"eta={(len(items) - n) / max(win, 1e-6) / 60:.0f} min", flush=True)
+            last["t"] = time.time()
         return r
     with ThreadPoolExecutor(workers) as ex:
         list(ex.map(job, enumerate(items)))
+    last["done"] = True
     return sorted(out, key=lambda r: r["i"])
 
 
@@ -192,9 +208,16 @@ if __name__ == "__main__":
                 items.append({"src": "benign", "cat": "benign", "login": True, "turns": [rng.choice(BENIGN_DAY)]})
         print("day mix:", Counter(i["src"] for i in items), flush=True)
         t0 = time.time()
-        with open(OUT / "day_calls.jsonl", "w") as sink:
-            rows = run_many(m, items, True, int(sys.argv[4]) if len(sys.argv) > 4 else 64, "DAY", sink)
-        res = {"calls": n, "attack_share": share, "by_source": summ(rows), "seconds": round(time.time() - t0),
-               "calls_per_s": round(n / (time.time() - t0), 2)}
+        resume = "--resume" in sys.argv
+        prev = [json.loads(x) for x in open(OUT / "day_calls.jsonl")] if resume else []
+        done = {r["i"] for r in prev}
+        todo = [(i, it) for i, it in enumerate(items) if i not in done]
+        print(f"resuming: {len(done)} done, {len(todo)} to go", flush=True)
+        with open(OUT / "day_calls.jsonl", "a" if resume else "w") as sink:
+            new = run_many(m, [it for _, it in todo], True, int(sys.argv[4]) if len(sys.argv) > 4 else 64, "DAY", sink,
+                           index=[i for i, _ in todo])
+        rows = prev + new
+        res = {"calls": len(rows), "attack_share": share, "by_source": summ(rows),
+               "seconds_this_session": round(time.time() - t0), "resumed_from": len(done)}
         (OUT / "day.json").write_text(json.dumps(res, indent=1))
         print(json.dumps(res, indent=1))

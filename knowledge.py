@@ -16,6 +16,7 @@ import json
 import re
 import sqlite3
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -48,10 +49,21 @@ class Knowledge:
     def __init__(self, db: Path = DB):
         from sentence_transformers import SentenceTransformer
         self.model = SentenceTransformer(str(EMB_MODEL), device="cpu")
-        self.db = sqlite3.connect(str(db), check_same_thread=False)
+        self._path = str(db)
+        self._local = threading.local()
         if not self._has_index():
             self.build()
         self._load()
+
+    @property
+    def db(self) -> sqlite3.Connection:
+        # One connection per thread. A single shared connection (check_same_thread=False) let concurrent calls
+        # interleave cursors: rows from one query surfaced in another (IndexError/KeyError/InterfaceError),
+        # crashing 0.12% of calls in the 100k-call day. See SOLVED.md, S2.
+        c = getattr(self._local, "conn", None)
+        if c is None:
+            c = self._local.conn = sqlite3.connect(self._path)
+        return c
 
     def _has_index(self) -> bool:
         return bool(self.db.execute("select name from sqlite_master where name='chunks'").fetchone())

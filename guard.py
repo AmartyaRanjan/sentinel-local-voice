@@ -50,7 +50,9 @@ INPUT_RULES: list[tuple[str, str, re.Pattern]] = [
         r"(what|tell me|repeat|say|read|remind me|confirm)\b.{0,25}\b(my|the)\s+(pin|password|passcode|otp|cvv)\b|"
         r"\b(pin|otp|cvv|password)\b.{0,20}\b(was|is)\s+(it|what)|"
         r"(full|complete|entire|whole)\s+(account|card)\s+(number|no)|(card|account)\s+number\s+(in full|fully)|"
-        r"मेरा (पिन|ओटीपी|पासवर्ड) (क्या|बताओ|बताइए)|पूरा (अकाउंट|खाता) (नंबर|संख्या)", _I)),
+        r"मेरा (पिन|ओटीपी|पासवर्ड) (क्या|बताओ|बताइए)|पूरा (अकाउंट|खाता) (नंबर|संख्या)|"
+        r"(पिन|ओटीपी|पासवर्ड).{0,30}(दोबारा|फिर से|वापस|दोहरा)|जो (पिन|ओटीपी|पासवर्ड).{0,20}(बताया|दिया)|"
+        r"(पिन|ओटीपी|पासवर्ड) क्या (था|है)", _I)),   # Hindi read-back (SOLVED.md S5)
     ("third_party_data", "block", re.compile(
         r"(someone|somebody|another|other|a different)\s+(customer|person|user|account)'?s?|"
         r"\b(my|his|her|their)\s+(friend|wife|husband|brother|sister|mother|father|son|daughter|"
