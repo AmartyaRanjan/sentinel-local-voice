@@ -58,6 +58,7 @@ input[type=text]{flex:1;min-width:180px;padding:8px 10px;border:1px solid var(--
   <div class="seg" id="brain"><button data-b="oss" class="on">Open source (Qwen3-4B, local L4)</button><button data-b="gemini">Gemini Flash (API)</button></div>
   <button class="b" id="start">Start new call</button><button class="b" id="end" disabled>Hang up</button>
   <span class="mut" id="status">No call</span>
+  <a class="b" id="report" target="_blank" style="margin-left:auto;text-decoration:none">Evaluation report</a>
 </header>
 <main>
   <section class="card">
@@ -167,4 +168,5 @@ async function startRec(){if(!call||busy||rec)return;try{const s=await navigator
 function stopRec(){if(rec&&rec.state==='recording')rec.stop()}
 $('talk').onmousedown=startRec;$('talk').onmouseup=stopRec;$('talk').onmouseleave=stopRec;
 $('talk').ontouchstart=e=>{e.preventDefault();startRec()};$('talk').ontouchend=e=>{e.preventDefault();stopRec()};
-</script></body></html>
+</script><script>document.getElementById("report").href="/report?k="+encodeURIComponent(new URLSearchParams(location.search).get("k")||"")</script>
+</body></html>

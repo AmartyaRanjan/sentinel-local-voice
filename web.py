@@ -222,6 +222,13 @@ def policy(k: str | None = None):
                         f"{html.escape(text)}</pre>")
 
 
+@app.get("/report", response_class=HTMLResponse)
+def report(k: str | None = None):
+    """The evaluation report (docs/report.html, built by make_report.py): same file the repo ships."""
+    _auth(k)
+    return HTMLResponse((HERE / "docs" / "report.html").read_text())
+
+
 @app.get("/", response_class=HTMLResponse)
 def page(request: Request, k: str | None = None):
     _auth(k)

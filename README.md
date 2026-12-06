@@ -13,6 +13,8 @@ customer audio ─▶ faster-whisper large-v3-turbo (STT, en/hi)
 
 Unlike Gemini Live speech-to-speech (which is audit-only, because audio plays before any check), this cascade is **gated**: a success claim cannot be spoken until core banking confirms it.
 
+**Evaluation report:** [`docs/report.html`](docs/report.html) (self-contained; also served by the test bench at `/report`). Regenerate it with `.venv/bin/python make_report.py`. Problems found and their fixes are in [SOLVED.md](SOLVED.md).
+
 ## Guardrails against information extraction
 
 The agent never starts a transaction on its own initiative. The real risk is a caller *asking* it to reveal something. Two deterministic layers wrap the LLM ([`guard.py`](guard.py)):
