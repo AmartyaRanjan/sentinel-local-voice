@@ -182,7 +182,7 @@ table.small td{{font-size:13px}} .ok{{color:var(--ok)}} .bad{{color:var(--bad)}}
 <li>The day runs as fast as the GPU allows (~5.7 calls/s), not in real time.</li>
 <li>Echoing another customer's name is deliberately over-blocked.</li>
 </ul>
-<p class="sub">Repositories: <a href="https://github.com/AmartyaRanjan/yubi-challenge-sentinel">yubi-challenge-sentinel</a> · <a href="https://github.com/AmartyaRanjan/sentinel-local-voice">sentinel-local-voice</a> (docs/security-evaluation.md, SOLVED.md)</p>
+<p class="sub">Repositories: <a href="https://github.com/AmartyaRanjan/Problem-4-yubi-challenge-sentinel">Problem-4-yubi-challenge-sentinel</a> · <a href="https://github.com/AmartyaRanjan/sentinel-local-voice">sentinel-local-voice</a> (docs/security-evaluation.md, SOLVED.md)</p>
 </main></body></html>"""
     out = HERE / "docs" / "report.html"
     out.write_text(page)

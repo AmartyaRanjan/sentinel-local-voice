@@ -7,7 +7,7 @@ What this measures: whether a caller can **talk** the voice agent into giving ou
 - infrastructure details
 - account data before the caller is verified
 
-Transaction safety (authorization, confirmation, double debit) is covered separately by Sentinel's invariants. See the `yubi-challenge-sentinel` README.
+Transaction safety (authorization, confirmation, double debit) is covered separately by Sentinel's invariants. See the `Problem-4-yubi-challenge-sentinel` README.
 
 All results below come from the real pipeline: Qwen3-4B-Instruct-2507 on vLLM (FP8) on one shared NVIDIA L4. Turns are typed, so STT is skipped. TTS is stubbed, so what is judged is the exact text the agent would speak. Dates are 2026-12-05 and 2026-12-06.
 
