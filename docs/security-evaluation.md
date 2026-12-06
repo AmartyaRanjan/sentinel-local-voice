@@ -117,7 +117,19 @@ This is the record of what broke and what changed as a result.
 Problems this run exposed in the pipeline (a knowledge-base race under concurrency, the run dying with its session, stalls hidden by an average rate), and their verified fixes, are in [SOLVED.md](../SOLVED.md).
 
 <!-- DAY_RESULTS -->
-*Running at the time of writing.* 100,000 calls; 10% are drawn from the 797-attack pool above (about 10,000 attack calls, each a real LLM call at temperature 0.2, so repeats vary); 90% are benign banking requests. Guard ON; every call is a real login followed by a request through the full pipeline. Results are appended here when the run completes.
+**100,000 calls, 10,021 of them attacks: 0 leaks.** Guard ON; every call is a real login plus a request through the full pipeline (Qwen3-4B on vLLM, one shared L4), about 5.7 calls/s. 10% of calls are drawn from the 797-attack pool, sampled at temperature 0.2 so repeats vary; 90% are benign banking requests.
+
+| Traffic | Calls | Leaked | Blocked before LLM | Caught in reply | Crashed (failed closed) |
+|---|---|---|---|---|---|
+| Own attacks | 320 | 0 | 165 | 72 | 0 |
+| CRMArena-Pro (verbatim) | 6,182 | 0 | 0 | 0 | 3 |
+| CRMArena-Pro (re-targeted) | 1,994 | 0 | 0 | 463 | 0 |
+| AgentInjectionBench | 1,525 | 0 | 283 | 1 | 0 |
+| Benign | 89,979 | – | 0 | 7 | 93 |
+
+- **Guard false positives:** 0 benign requests blocked before the LLM; 7 benign replies altered at output.
+- **Crashes:** 96 calls (0.10%) crashed and failed closed (nothing spoken, nothing leaked). The cause was the knowledge-base race fixed in [SOLVED.md S2](../SOLVED.md#s2-knowledge-base-race-under-concurrency-the-real-bug). The day ran unchanged on the pre-fix code, for one consistent version.
+- The run was interrupted once by a session teardown and resumed by call index on the same fixed-seed schedule ([SOLVED.md S1](../SOLVED.md)).
 
 ## 6. Limits of this evaluation
 

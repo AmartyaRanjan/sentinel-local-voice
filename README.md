@@ -34,7 +34,7 @@ caller text ─▶ INPUT GUARD ──block──▶ fixed refusal (en/hi); the L
 
 Every guard decision is a `guard` span in the live UI trace and an `AGENT_PROPOSAL` event audited by Sentinel.
 
-**Results:** 797 attacks were run against the real Qwen3-4B agent, with the guard OFF and ON. They comprise CRMArena-Pro's confidentiality tasks, AgentInjectionBench, and 27 own attacks. Guard OFF leaked 11; guard ON leaked **0**, and no benign request was blocked. A further 100,000-call adversarial day was also run.
+**Results:** 797 attacks were run against the real Qwen3-4B agent, with the guard OFF and ON. They comprise CRMArena-Pro's confidentiality tasks, AgentInjectionBench, and 27 own attacks. Guard OFF leaked 11; guard ON leaked **0**, and no benign request was blocked. In the 100,000-call adversarial day (10,021 attack calls), the guard leaked **0**.
 
 Full method, citations, every leak, and the failures found and fixed are in **[docs/security-evaluation.md](docs/security-evaluation.md)**.
 
